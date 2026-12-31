@@ -1,0 +1,6 @@
+{
+  "name": "FLIGHT 407: Island Survival",
+  "description": "Remastered 3D open-world tropical island survival game with PBR visuals, dynamic weather, wildlife AI, modular base building, crafting, cooking, expedition island with armed bandits, and save/load.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
