@@ -1,6 +1,6 @@
 {
-  "name": "FLIGHT 407: Island Survival",
-  "description": "Remastered 3D open-world tropical island survival game with PBR visuals, dynamic weather, wildlife AI, modular base building, crafting, cooking, expedition island with armed bandits, and save/load.",
+  "name": "EKSPEDISI NUSANTARA: Kurir Lintas Alam 3D",
+  "description": "Game kurir off-road 3D lintas alam Nusantara dengan material PBR prosedural, medan perbukitan tropis, jembatan kayu, penyeberangan sungai, cuaca dinamis, fisika muatan kargo, garasi & upgrade, serta suara mesin Web Audio.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
