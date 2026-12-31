@@ -126,6 +126,7 @@ function Flight407App() {
               closeAllModals();
               engineRef.current?.continueSave();
             }}
+            onOpenSettings={() => setSettingsOpen(true)}
             onUpdateName={(name) => engineRef.current?.setPlayerName(name)}
             onMpHost={(title, isPub, diff) =>
               engineRef.current?.mpHost(title, isPub, diff)

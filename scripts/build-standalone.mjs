@@ -28,6 +28,14 @@ if (!cssBundle) {
   throw new Error('No compiled CSS found in dist/assets or index.html.');
 }
 
+// Always inject the latest TITLE_MENU_CSS block from src/index.css into the standalone bundle
+const srcCss = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
+const menuBlock = srcCss.match(/\/\* TITLE_MENU_CSS_START \*\/[\s\S]*?\/\* TITLE_MENU_CSS_END \*\//);
+if (menuBlock) {
+  cssBundle = cssBundle.replace(/\/\* TITLE_MENU_CSS_START \*\/[\s\S]*?\/\* TITLE_MENU_CSS_END \*\//, '');
+  cssBundle += '\n' + menuBlock[0];
+}
+
 // 2. Custom esbuild plugin: map `three` -> window.THREE (r128), `peerjs` -> window.Peer,
 //    `RoomEnvironment` -> inline r128 studio box scene, and transform Three r152+ APIs to r128.
 const r128CompatPlugin = {

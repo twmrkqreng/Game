@@ -5,6 +5,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Settings,
   Users,
   X,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ interface Props {
   snap: HudSnapshot;
   onStartSolo: (diff: DifficultyId) => void;
   onContinueSave: () => void;
+  onOpenSettings: () => void;
   onUpdateName: (name: string) => void;
   onMpHost: (title: string, isPub: boolean, diff: DifficultyId) => void;
   onMpJoinCode: (code: string) => void;
@@ -31,6 +33,7 @@ export function TitleScreen({
   snap,
   onStartSolo,
   onContinueSave,
+  onOpenSettings,
   onUpdateName,
   onMpHost,
   onMpJoinCode,
@@ -85,33 +88,21 @@ export function TitleScreen({
   if (snap.screen !== 'title') return null;
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden">
-      {/* Asymmetric scrims keep right/center 3D island flyover bright and uncluttered */}
-      <div className="title-scrim pointer-events-none absolute inset-0" />
-      <div className="title-bottom-scrim pointer-events-none absolute inset-x-0 bottom-0 h-32" />
+    <div className="title-shell">
+      {/* Subtle dual-edge horizontal gradient scrim keeps center 3D island orbit clear */}
+      <div className="title-scrim-dual pointer-events-none absolute inset-0" />
+      <div className="title-bottom-scrim pointer-events-none absolute inset-x-0 bottom-0 h-20" />
 
-      {/* Top minimal distress line */}
-      <div className="relative z-10 flex items-center justify-between px-6 pt-6 sm:px-10">
-        <div className="flex items-center gap-3 font-mono-num text-[11px] tracking-[0.22em] text-[#e9c46a]/90 uppercase">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#e9c46a]" />
-          MAYDAY · 08°24′S 116°08′E
-        </div>
-        <div className="hidden items-center gap-2 font-mono-num text-[11px] tracking-widest text-[#c6d0c8] sm:flex">
-          <span>OPEN WORLD 3D</span>
-          <span className="text-white/30">·</span>
-          <span>PULAU TROPIS &amp; EKSPEDISI</span>
-        </div>
-      </div>
+      {view === 'main' && (
+        <div className="title-main-grid">
+          {/* Left Column (50%): Coordinates, Title Lockup & Short Description */}
+          <div className="title-col-left">
+            <div className="title-coords">MAYDAY · 08°24′S 116°08′E</div>
 
-      {/* Main left-anchored content area */}
-      <div className="relative z-10 flex flex-1 items-center px-6 py-6 sm:px-10">
-        {view === 'main' && (
-          <div className="flex w-full max-w-md flex-col items-start">
-            {/* Bespoke SVG title lockup */}
             <svg
               viewBox="0 0 420 112"
-              className="w-[300px] sm:w-[400px]"
-              aria-label="Flight 407 Island Survival"
+              className="title-svg-lockup"
+              aria-label="FLIGHT 407: ISLAND SURVIVAL"
             >
               <g fill="none" stroke="#e9c46a" strokeWidth="2.2" opacity="0.9">
                 <path d="M4 18 L18 4 L96 4" />
@@ -145,68 +136,74 @@ export function TitleScreen({
               </text>
             </svg>
 
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#d3dbd4]">
-              Bertahan hidup dari bangkai pesawat di kepulauan tropis liar. Kelola suhu tubuh,
-              luka, perburuan, bangun markas modular, dan berlayar menuju mercusuar ekstraksi.
+            <p className="title-desc">
+              Bertahan hidup dari bangkai pesawat di pulau tropis liar. Kelola suhu tubuh, luka,
+              perburuan, bangun markas modular, dan berlayar menuju mercusuar ekstraksi.
             </p>
-
-            <div className="mt-6 flex w-full max-w-xs flex-col gap-2.5">
-              <button
-                type="button"
-                data-start="true"
-                onClick={() => onStartSolo(selectedDiff)}
-                className="flex cursor-pointer items-center justify-center gap-2.5 rounded-lg bg-[#e9c46a] px-6 py-3.5 text-sm font-extrabold tracking-[0.14em] text-[#09120e] uppercase shadow-lg transition hover:bg-[#f3d485]"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Mulai Bertahan
-              </button>
-
-              {snap.hasSave && (
-                <button
-                  type="button"
-                  onClick={onContinueSave}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#e9c46a]/45 bg-[#0e1a14]/90 px-5 py-2.5 text-xs font-bold tracking-[0.14em] text-[#e9c46a] uppercase transition hover:bg-[#172a20]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Lanjutkan Save
-                </button>
-              )}
-
-              <div className="mt-1 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setView('solo')}
-                  className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-white/15 bg-[#0a130f]/82 px-2 py-2.5 text-[11px] font-semibold text-[#e6ece7] hover:border-[#e9c46a]/40 hover:bg-[#13221a]"
-                >
-                  <Compass className="h-4 w-4 text-[#e9c46a]" />
-                  <span>Solo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('mp');
-                    onMpScan();
-                  }}
-                  className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-white/15 bg-[#0a130f]/82 px-2 py-2.5 text-[11px] font-semibold text-[#e6ece7] hover:border-[#e9c46a]/40 hover:bg-[#13221a]"
-                >
-                  <Users className="h-4 w-4 text-[#4ea8de]" />
-                  <span>Mabar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('guide')}
-                  className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-white/15 bg-[#0a130f]/82 px-2 py-2.5 text-[11px] font-semibold text-[#e6ece7] hover:border-[#e9c46a]/40 hover:bg-[#13221a]"
-                >
-                  <BookOpen className="h-4 w-4 text-[#6cb874]" />
-                  <span>Panduan</span>
-                </button>
-              </div>
-            </div>
           </div>
-        )}
+
+          {/* Right Column (40%): Vertically Centered Action Stack (gap: 10px) */}
+          <div className="title-col-right">
+            <button
+              type="button"
+              data-start="true"
+              onClick={() => onStartSolo(selectedDiff)}
+              className="title-btn title-btn-primary"
+            >
+              <Play className="h-4 w-4 shrink-0 fill-current" />
+              <span>Mulai Bertahan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setView('solo')}
+              className="title-btn"
+            >
+              <Compass className="h-4 w-4 shrink-0 text-[#e9c46a]" />
+              <span>Solo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setView('mp');
+                onMpScan();
+              }}
+              className="title-btn"
+            >
+              <Users className="h-4 w-4 shrink-0 text-[#4ea8de]" />
+              <span>Multiplayer</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!snap.hasSave}
+              onClick={onContinueSave}
+              title={snap.hasSave ? 'Muat permainan tersimpan' : 'Belum ada save tersimpan'}
+              className={`title-btn ${snap.hasSave ? 'title-btn-load' : ''}`}
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              <span>Lanjutkan</span>
+              {!snap.hasSave && <span className="title-btn-hint">(Belum ada save)</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="title-btn"
+            >
+              <Settings className="h-4 w-4 shrink-0 text-[#cfd7d0]" />
+              <span>Pengaturan</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {view !== 'main' && (
+        <div className="relative z-10 flex flex-1 min-h-0 items-center justify-center px-4 py-3">
 
         {view === 'solo' && (
-          <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#09120e]/92 p-6 shadow-2xl">
+          <div className="modal-scroll max-h-[84vh] w-full max-w-md overflow-y-auto rounded-xl border border-white/15 bg-[#09120e]/92 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-bold tracking-wider text-[#e9c46a] uppercase">
                 Mode Solo
@@ -475,12 +472,20 @@ export function TitleScreen({
             </div>
           </div>
         )}
-      </div>
+        </div>
+      )}
 
-      {/* Bottom subtle hint */}
-      <div className="relative z-10 flex items-center justify-between px-6 pb-5 font-mono-num text-[11px] text-[#b4bfb6] sm:px-10">
-        <span>SAVE LOKAL · AUTO-ADAPTIF GRAFIS</span>
-        <span className="hidden sm:inline">KONTROL KEYBOARD &amp; SENTUH ANDROID</span>
+      {/* Bottom discreet Guide link & quiet metadata */}
+      <div className="title-footer">
+        <button
+          type="button"
+          onClick={() => setView(view === 'guide' ? 'main' : 'guide')}
+          className="title-guide-link"
+        >
+          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+          <span>{view === 'guide' ? 'Kembali ke Menu' : 'Panduan Survival'}</span>
+        </button>
+        <span className="title-footer-meta">Save lokal · Keyboard &amp; sentuh Android</span>
       </div>
     </div>
   );
