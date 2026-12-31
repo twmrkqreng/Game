@@ -352,7 +352,7 @@ export function createNewGameData(slotName = 'Permainan Baru'): SaveData {
       active: 'matic',
       fuel: { matic: 42 },
       damage: { matic: 0 },
-      parked: { matic: { x: -16.5, z: -12, yaw: 0.3 } },
+      parked: { matic: { x: -15.6, z: -10.4, yaw: 0.48 } },
     },
     properties: ['rumah_raka'],
     ojol: {
@@ -384,7 +384,7 @@ export function createNewGameData(slotName = 'Permainan Baru'): SaveData {
     ],
     world: {
       day: 1,
-      timeOfDay: 8.25,
+      timeOfDay: 17.1,
       weather: 'cerah',
     },
     missions: [
@@ -480,7 +480,7 @@ export function sanitizeSaveData(raw: unknown): SaveData | null {
   if (r.world && typeof r.world === 'object') {
     base.world = {
       day: Math.max(1, Math.round(num(r.world.day, 1, 1))),
-      timeOfDay: ((num(r.world.timeOfDay, 8.25, 0, 2400)) % 24 + 24) % 24,
+      timeOfDay: ((num(r.world.timeOfDay, 17.1, 0, 2400)) % 24 + 24) % 24,
       weather: ['cerah', 'mendung', 'hujan', 'kabut'].includes(r.world.weather) ? r.world.weather : 'cerah',
     };
   }

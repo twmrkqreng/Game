@@ -65,6 +65,7 @@ export interface EngineCallbacks {
 
 interface TrafficAgent {
   rig: VehicleRig;
+  rider?: CharacterRig;
   path: { x: number; z: number }[];
   segIdx: number;
   t: number;
@@ -374,7 +375,7 @@ export class NusantaraEngine {
     list.add('pickup');
 
     const defaultSpots: Record<VehicleTypeId, { x: number; z: number; yaw: number }> = {
-      matic: { x: -16.5, z: -11.5, yaw: 0.25 },
+      matic: { x: -15.6, z: -10.4, yaw: 0.48 },
       bebek: { x: -20, z: -11.5, yaw: 0.25 },
       sport: { x: -12.5, z: -13.5, yaw: 0.1 },
       mpv: { x: -28, z: -10, yaw: Math.PI / 2 },
@@ -387,7 +388,7 @@ export class NusantaraEngine {
     };
 
     list.forEach((vt) => {
-      const rig = createVehicleMesh(vt, this.tex.shadowDisc, false, this.tex.plateTex);
+      const rig = createVehicleMesh(vt, this.tex.shadowDisc, false, this.tex.plateTex, this.tex.speedoTex);
       const parked = this.save.vehicles.parked[vt] || defaultSpots[vt];
       const py = vt === 'perahu' ? WATER_LEVEL + 0.05 : getGroundHeight(parked.x, parked.z);
       rig.group.position.set(parked.x, py, parked.z);
@@ -411,14 +412,22 @@ export class NusantaraEngine {
       { t: 'sedan', path: loopA, seg: 2, spd: 11.0 },
       { t: 'bebek', path: loopA, seg: 3, spd: 8.8 },
       { t: 'bus', path: loopB, seg: 0, spd: 7.8 },
+      { t: 'matic', path: loopB, seg: 1, spd: 9.4 },
       { t: 'truk', path: loopB, seg: 2, spd: 7.2 },
     ];
     for (const d of defs) {
-      const rig = createVehicleMesh(d.t, this.tex.shadowDisc, true, this.tex.plateTex);
+      const rig = createVehicleMesh(d.t, this.tex.shadowDisc, true, this.tex.plateTex, this.tex.speedoTex);
+      let rider: CharacterRig | undefined;
+      if (rig.riderPose === 'motor') {
+        rider = createCharacter(this.tex.shadowDisc, d.t === 'matic' ? 'ojol' : 'kasual', false, this.tex.faceTex);
+        rig.bodyGroup.add(rider.group);
+        rider.group.position.set(rig.seatOffset.x, rig.seatOffset.y, rig.seatOffset.z);
+        rider.animate(0, 5, false, true, true, false, false, 'motor', 0);
+      }
       const pt = d.path[d.seg];
       rig.group.position.set(pt.x, getGroundHeight(pt.x, pt.z), pt.z);
       this.scene.add(rig.group);
-      this.traffic.push({ rig, path: d.path, segIdx: d.seg, t: Math.random() * 0.4, speed: d.spd });
+      this.traffic.push({ rig, rider, path: d.path, segIdx: d.seg, t: Math.random() * 0.4, speed: d.spd });
     }
   }
 
@@ -432,6 +441,12 @@ export class NusantaraEngine {
       { name: 'Pak Ujang', role: 'Nelayan Bahari', x: 102, z: 48, outfit: 'kasual' as OutfitId, dialog: 'Ikan hasil tangkapan di Pelabuhan Bahari laku keras di TPI dan bisa dipasok ke Kopdes.' },
       { name: 'Dina', role: 'Warga Kota', x: -10, z: 12, outfit: 'kasual' as OutfitId, dialog: 'Coba aktifkan aplikasi NUSAJEK di HP kamu, banyak warga yang butuh ojek dan pesan makanan!' },
       { name: 'Mas Tono', role: 'Sopir Logistik', x: 12, z: 96, outfit: 'ojol' as OutfitId, dialog: 'Pabrik mengirim barang ke gudang lalu ke toko. Kalau mau kerja berat dengan gaji tinggi, coba jadi sopir truk!' },
+      { name: 'Cak Arif', role: 'Pedagang Bakso', x: -12, z: -20, outfit: 'kasual' as OutfitId, dialog: 'Bakso hangat dan es teh siap! Kalau lapar saat keliling kota, tinggal mampir ke warung atau Warteg Nusantara.' },
+      { name: 'Nadia', role: 'Karyawan Menara Arunika', x: 16, z: -26, outfit: 'kantor' as OutfitId, dialog: 'Sore hari di Bundaran Arunika paling ramai. Jangan lupa cek lowongan kerja di aplikasi NUSAWORK.' },
+      { name: 'Bu Ratna', role: 'Guru SDN Sukamaju 01', x: -86, z: -106, outfit: 'batik' as OutfitId, dialog: 'Anak-anak sangat menantikan pengiriman makan siang bergizi dari Dapur SPPG setiap hari.' },
+      { name: 'Kang Dedi', role: 'Petani Teh Lestari', x: -96, z: 86, outfit: 'kasual' as OutfitId, dialog: 'Udara Pegunungan Lestari sejuk sekali sore ini. Hasil kebun di sini langsung masuk ke pasar desa.' },
+      { name: 'Rina', role: 'Wisatawan Pantai', x: 118, z: 32, outfit: 'kasual' as OutfitId, dialog: 'Senja di Pantai Bahari indah banget! Coba naik perahu nelayan dari dermaga untuk lihat pulau dari laut.' },
+      { name: 'Pak Slamet', role: 'Penjaga Pos Kamling', x: -67, z: -76, outfit: 'batik' as OutfitId, dialog: 'Desa selalu aman dan rukun. Pastikan helm terpasang kalau mengendarai motor ya, Mas Raka!' },
     ];
     for (const d of defs) {
       const rig = createCharacter(this.tex.shadowDisc, d.outfit, false, this.tex.faceTex);
@@ -447,7 +462,7 @@ export class NusantaraEngine {
         targetX: d.x,
         targetZ: d.z,
         wait: 1 + Math.random() * 3,
-        speed: 1.5,
+        speed: 1.45 + Math.random() * 0.25,
         x: d.x,
         z: d.z,
         yaw: 0,
@@ -802,8 +817,8 @@ export class NusantaraEngine {
     const sunAngle = ((t - 6) / 12) * Math.PI;
     const sunY = Math.sin(sunAngle);
     const sunX = Math.cos(sunAngle);
-    const daylight = clamp(sunY * 1.4 + 0.18, 0, 1);
-    const dusk = clamp(1 - Math.abs(sunY) * 2.6, 0, 1) * clamp(sunY + 0.35, 0, 1);
+    const daylight = clamp(sunY * 1.38 + 0.24, 0, 1);
+    const dusk = clamp(1 - Math.abs(sunY - 0.14) * 2.5, 0, 1);
 
     const w = this.save.world.weather;
     const isRain = w === 'hujan';
@@ -814,29 +829,32 @@ export class NusantaraEngine {
     if (topCol) {
       const cNightTop = 0x0b132b;
       const cDayTop = isCloudy ? 0x455a64 : 0x1e60a8;
+      const cDuskTop = 0x3b6ca8;
       const cDayHor = isCloudy ? 0x7c8e99 : 0xc4dced;
-      const cDuskHor = 0xe88d4f;
+      const cDuskHor = 0xf49b56;
       const cNightHor = 0x18253d;
 
       this.skyUniforms.uTop.value.setHex(cNightTop).lerp(new this.THREE.Color(cDayTop), daylight);
       this.skyUniforms.uHorizon.value.setHex(cNightHor).lerp(new this.THREE.Color(cDayHor), daylight);
-      if (dusk > 0.05 && !isCloudy) {
-        this.skyUniforms.uHorizon.value.lerp(new this.THREE.Color(cDuskHor), dusk * 0.72);
+      if (dusk > 0.04 && !isCloudy) {
+        this.skyUniforms.uTop.value.lerp(new this.THREE.Color(cDuskTop), dusk * 0.45);
+        this.skyUniforms.uHorizon.value.lerp(new this.THREE.Color(cDuskHor), dusk * 0.78);
       }
-      this.skyUniforms.uSunDir.value.set(sunX, Math.max(-0.2, sunY), 0.38).normalize();
-      this.skyUniforms.uSunCol.value.setHex(dusk > 0.2 ? 0xffae5e : 0xfff3cf);
+      this.skyUniforms.uSunDir.value.set(sunX, Math.max(-0.18, sunY), 0.38).normalize();
+      this.skyUniforms.uSunCol.value.setHex(dusk > 0.16 ? 0xffb357 : 0xfff3cf);
       this.skyUniforms.uTime.value = this.animT;
 
       this.scene.fog.color.copy(this.skyUniforms.uHorizon.value);
-      const baseFog = isFog ? 0.0085 : isRain ? 0.0052 : 0.0022;
+      const baseFog = isFog ? 0.0085 : isRain ? 0.0052 : 0.0021;
       this.scene.fog.density = baseFog * (360 / Math.max(180, this.save.settings.viewDistance));
       this.scene.background = this.skyUniforms.uHorizon.value;
 
-      this.sunLight.position.set(this.px + sunX * 72, Math.max(16, sunY * 95), this.pz + 42);
+      this.sunLight.position.set(this.px + sunX * 72, Math.max(18, sunY * 95), this.pz + 42);
       this.sunLight.target.position.set(this.px, 0, this.pz);
-      this.sunLight.intensity = (isCloudy ? 0.58 : 1.32) * (0.28 + daylight * 0.82);
-      this.sunLight.color.setHex(dusk > 0.2 && !isCloudy ? 0xffb36c : isCloudy ? 0xc0ced8 : 0xfff4d6);
-      this.hemiLight.intensity = 0.3 + daylight * (isCloudy ? 0.44 : 0.5);
+      this.sunLight.intensity = (isCloudy ? 0.62 : 1.42) * (0.34 + daylight * 0.78);
+      this.sunLight.color.setHex(dusk > 0.16 && !isCloudy ? 0xffb96b : isCloudy ? 0xc0ced8 : 0xfff4d6);
+      this.hemiLight.intensity = 0.36 + daylight * (isCloudy ? 0.44 : 0.52);
+      this.hemiLight.color.setHex(dusk > 0.22 && !isCloudy ? 0xfad3a5 : 0xaad4f5);
 
       this.world.waterUniforms.uSunDir.value.copy(this.skyUniforms.uSunDir.value);
       this.world.waterUniforms.uSkyColor.value.copy(this.skyUniforms.uHorizon.value);
@@ -845,11 +863,11 @@ export class NusantaraEngine {
       this.world.asphaltMat.roughness = isRain ? 0.24 : 0.86;
       this.world.asphaltMat.metalness = isRain ? 0.32 : 0.06;
 
-      // Street lamps turn on automatically at dusk/night
-      const lampsOn = daylight < 0.36;
+      // Street lamps turn on smoothly around golden sunset & night
+      const lampsOn = daylight < 0.44 || t >= 17.25 || t <= 5.75;
       for (const bm of this.world.streetLampBulbs) {
         bm.emissive.setHex(lampsOn ? 0xffc66b : 0x000000);
-        bm.emissiveIntensity = lampsOn ? 1.5 : 0;
+        bm.emissiveIntensity = lampsOn ? 1.55 : 0;
       }
       for (const pl of this.world.streetLampLights) {
         pl.intensity = lampsOn ? 1.45 : 0;
@@ -1200,7 +1218,8 @@ export class NusantaraEngine {
       tr.rig.group.position.set(x, getGroundHeight(x, z), z);
       tr.rig.group.rotation.y = yaw;
       for (const w of tr.rig.wheels) w.rotation.x += effSpeed * dt * 1.8;
-      tr.rig.setLights(this.save.world.timeOfDay < 6.5 || this.save.world.timeOfDay > 17.8);
+      if (tr.rider) tr.rider.animate(this.animT, effSpeed, false, true, true, false, false, 'motor', 0);
+      tr.rig.setLights(this.save.world.timeOfDay < 6.5 || this.save.world.timeOfDay > 17.15);
     }
 
     // NPC daily walking routines (stay off asphalt road centers!)
@@ -1242,26 +1261,43 @@ export class NusantaraEngine {
     }
   }
 
-  /** Pull camera inward along its boom ray so it never clips inside building walls. */
+  /** Pull camera inward using a 5-point frustum sweep so near-plane corners never clip inside walls. */
   private clipCameraToColliders(ox: number, oy: number, oz: number, tx: number, ty: number, tz: number): { x: number; y: number; z: number } {
     if (this.activeInterior) return { x: tx, y: ty, z: tz };
+    const dx = tx - ox;
+    const dz = tz - oz;
+    const horiz = Math.max(0.001, Math.hypot(dx, dz));
+    const rx = -dz / horiz;
+    const rz = dx / horiz;
+    const probes: [number, number, number][] = [
+      [0, 0, 0],
+      [rx * 0.68, 0, rz * 0.68],
+      [-rx * 0.68, 0, -rz * 0.68],
+      [0, 0.38, 0],
+      [0, -0.38, 0],
+    ];
     let bestT = 1.0;
-    const steps = 10;
+    const steps = 20;
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
-      const px = lerp(ox, tx, t);
-      const py = lerp(oy, ty, t);
-      const pz = lerp(oz, tz, t);
+      const bx = lerp(ox, tx, t);
+      const by = lerp(oy, ty, t);
+      const bz = lerp(oz, tz, t);
       let hit = false;
-      for (let i = 0; i < this.world.colliders.length; i++) {
-        const c = this.world.colliders[i];
-        if (py < c.maxY + 0.35 && px > c.minX - 0.35 && px < c.maxX + 0.35 && pz > c.minZ - 0.35 && pz < c.maxZ + 0.35) {
-          hit = true;
-          break;
+      for (let p = 0; p < probes.length && !hit; p++) {
+        const px = bx + probes[p][0];
+        const py = by + probes[p][1];
+        const pz = bz + probes[p][2];
+        for (let i = 0; i < this.world.colliders.length; i++) {
+          const c = this.world.colliders[i];
+          if (py < c.maxY + 0.35 && px > c.minX - 0.28 && px < c.maxX + 0.28 && pz > c.minZ - 0.28 && pz < c.maxZ + 0.28) {
+            hit = true;
+            break;
+          }
         }
       }
       if (hit) {
-        bestT = Math.max(0.22, (s - 1) / steps);
+        bestT = Math.max(0.18, (s - 1.35) / steps);
         break;
       }
     }

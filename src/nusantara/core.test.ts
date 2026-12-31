@@ -177,3 +177,11 @@ test('wrapAngleDiff computes shortest signed angle and all roads sit above water
     assert.ok(getGroundHeight(mx, mz) > WATER_LEVEL, `road midpoint (${mx},${mz}) must stay above water`);
   }
 });
+
+test('new game starts in coastal golden hour with clear starter motorcycle spot', () => {
+  const game = createNewGameData();
+  assert.ok(game.world.timeOfDay >= 16.5 && game.world.timeOfDay <= 18.0, `expected golden hour, got ${game.world.timeOfDay}`);
+  const m = game.vehicles.parked.matic;
+  assert.ok(m.x > -16.5 && m.z > -11.5, 'starter matic should sit clear of Rumah Raka wall corner');
+  assert.equal(isOnRoad(m.x, m.z, 0.5), false, 'starter matic should park off the center road');
+});

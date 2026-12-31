@@ -28,6 +28,7 @@ export interface TextureBundle {
   rockNormal: any;
   faceTex: any;
   plateTex: any;
+  speedoTex: any;
   shadowDisc: any;
   makeSign: (title: string, subtitle: string, bg: string, fg: string, accent?: string) => any;
   dispose: () => void;
@@ -484,6 +485,44 @@ export function createProceduralTextures(renderer: any, quality: 'low' | 'medium
   const plateTex = track(new THREE.CanvasTexture(plc));
   plateTex.encoding = THREE.sRGBEncoding;
 
+  // 17b. Motorcycle instrument cluster / speedometer dial
+  const [spc, spx] = makeCanvas(256, 128);
+  spx.fillStyle = '#090d16';
+  spx.fillRect(0, 0, 256, 128);
+  spx.strokeStyle = '#334155';
+  spx.lineWidth = 4;
+  spx.strokeRect(4, 4, 248, 120);
+  // Analog arc speedometer
+  spx.beginPath();
+  spx.arc(82, 72, 46, Math.PI * 0.85, Math.PI * 2.15);
+  spx.strokeStyle = '#1e293b';
+  spx.lineWidth = 10;
+  spx.stroke();
+  spx.beginPath();
+  spx.arc(82, 72, 46, Math.PI * 0.85, Math.PI * 1.55);
+  spx.strokeStyle = '#22d3ee';
+  spx.lineWidth = 6;
+  spx.stroke();
+  spx.fillStyle = '#f8fafc';
+  spx.font = 'bold 26px monospace';
+  spx.textAlign = 'center';
+  spx.fillText('00', 82, 74);
+  spx.font = '600 10px sans-serif';
+  spx.fillStyle = '#94a3b8';
+  spx.fillText('km/h', 82, 92);
+  // Fuel & indicator lamps
+  spx.fillStyle = '#0f172a';
+  spx.fillRect(146, 28, 92, 72);
+  spx.fillStyle = '#22c55e';
+  spx.beginPath(); spx.arc(162, 44, 5, 0, Math.PI * 2); spx.fill();
+  spx.fillStyle = '#facc15';
+  spx.fillRect(156, 62, 68, 10);
+  spx.fillStyle = '#e2e8f0';
+  spx.font = 'bold 11px sans-serif';
+  spx.fillText('FUEL FULL', 190, 88);
+  const speedoTex = track(new THREE.CanvasTexture(spc));
+  speedoTex.encoding = THREE.sRGBEncoding;
+
   // 18. Soft contact shadow disc
   const [shdc, shdx] = makeCanvas(128, 128);
   const shdg = shdx.createRadialGradient(64, 64, 8, 64, 64, 60);
@@ -546,6 +585,7 @@ export function createProceduralTextures(renderer: any, quality: 'low' | 'medium
     rockNormal: track(finishTex(THREE, rockNormalC, 3, 3, false, aniso)),
     faceTex,
     plateTex,
+    speedoTex,
     shadowDisc,
     makeSign,
     dispose: () => {

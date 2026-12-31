@@ -232,20 +232,20 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
     return false;
   };
 
-  // Place seamless solid asphalt junction aprons cleanly flush above road slab ends
+  // Seamless textured asphalt junction aprons flush with road slabs
   for (const [jx, jz, jr] of majorNodes) {
-    const jy = Math.max(WATER_LEVEL + 0.38, getGroundHeight(jx, jz)) + 0.034;
+    const jy = Math.max(WATER_LEVEL + 0.38, getGroundHeight(jx, jz)) + 0.03;
     const rad = jx === 0 && jz === 0 ? 11.4 : jr * 0.68;
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.15, 0.14, 28), apronMat);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.15, 0.14, 28), asphaltMat);
     disc.position.set(jx, jy, jz);
     disc.receiveShadow = true;
     scene.add(disc);
   }
   for (const n of nodeMap.values()) {
     if (n.count >= 2 && Math.hypot(n.x, n.z) > 6) {
-      const jy = Math.max(WATER_LEVEL + 0.38, getGroundHeight(n.x, n.z)) + 0.031;
+      const jy = Math.max(WATER_LEVEL + 0.38, getGroundHeight(n.x, n.z)) + 0.028;
       const rad = n.maxW * 0.58;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.12, 0.14, 20), apronMat);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.12, 0.14, 20), asphaltMat);
       disc.position.set(n.x, jy, n.z);
       disc.receiveShadow = true;
       scene.add(disc);
@@ -256,8 +256,10 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
     const s = ROAD_SEGMENTS[i];
     const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
     const angle = Math.atan2(s.bx - s.ax, s.bz - s.az);
-    const segSteps = Math.max(1, Math.ceil(len / 12));
+    const segSteps = Math.max(1, Math.ceil(len / 8));
     const stepLen = len / segSteps;
+    const fx = (s.bx - s.ax) / Math.max(1, len);
+    const fz = (s.bz - s.az) / Math.max(1, len);
     const nx = Math.cos(angle);
     const nz = -Math.sin(angle);
     const isMountain = s.ax < -45 && s.bz > 42;
@@ -275,10 +277,11 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
       const my = Math.max(WATER_LEVEL + 0.38, (h0 + h1) * 0.5) + 0.08 + (isCoastalBridge ? 0.45 : 0);
       const slope = Math.atan2(h0 - h1, stepLen);
 
-      // Asphalt surface slab (raised slightly & polygonOffset so zero Z-fighting with grass!)
+      // Asphalt surface slab (YXZ Euler order so slope pitches cleanly along road length!)
       const rg = new THREE.BoxGeometry(s.width, 0.14, stepLen + 0.55);
       const rm = new THREE.Mesh(rg, asphaltMat);
       rm.position.set(mx, my - 0.05, mz);
+      rm.rotation.order = 'YXZ';
       rm.rotation.y = angle;
       rm.rotation.x = slope;
       rm.receiveShadow = true;
@@ -288,28 +291,41 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
       if (isCoastalBridge) {
         const railL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, stepLen + 0.3), curbMat);
         railL.position.set(mx + nx * (s.width * 0.5 + 0.12), my + 0.32, mz + nz * (s.width * 0.5 + 0.12));
+        railL.rotation.order = 'YXZ';
         railL.rotation.y = angle;
+        railL.rotation.x = slope;
         const railR = railL.clone();
         railR.position.set(mx - nx * (s.width * 0.5 + 0.12), my + 0.32, mz - nz * (s.width * 0.5 + 0.12));
         scene.add(railL, railR);
       }
 
-      // Crisp 3D dashed yellow center line & solid white shoulder edges (suppressed inside intersections!)
+      // Crisp 3D dashed yellow center line & solid white shoulder edges (strictly cleared across intersections!)
       const markY = my + 0.038;
-      if (!isNearJunction(mx, mz, 1.8)) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, Math.min(4.2, stepLen * 0.52)), markYellowMat);
-        dash.rotation.x = -Math.PI / 2 + slope;
+      if (!isNearJunction(mx, mz, 2.1) && !blocksOtherRoad(mx, mz, i, 0.6)) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, Math.min(3.6, stepLen * 0.5)), markYellowMat);
+        dash.rotation.order = 'YXZ';
         dash.rotation.y = angle;
+        dash.rotation.x = -Math.PI / 2 - slope;
         dash.position.set(mx, markY, mz);
         scene.add(dash);
       }
+      const spanCheck = (cx: number, cz: number, halfL: number, padOther: number, padJunc: number): boolean => {
+        for (const f of [-halfL, 0, halfL]) {
+          const px = cx + fx * f;
+          const pz = cz + fz * f;
+          if (blocksOtherRoad(px, pz, i, padOther) || isNearJunction(px, pz, padJunc)) return false;
+        }
+        return true;
+      };
       for (const side of [1, -1]) {
         const ex = mx + nx * side * (s.width * 0.44);
         const ez = mz + nz * side * (s.width * 0.44);
-        if (!blocksOtherRoad(ex, ez, i, 0.5) && !isNearJunction(ex, ez, 2.2)) {
-          const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, stepLen * 0.9), markWhiteMat);
-          edge.rotation.x = -Math.PI / 2 + slope;
+        const edgeLen = stepLen * 0.86;
+        if (spanCheck(ex, ez, edgeLen * 0.52, 0.75, 2.3)) {
+          const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, edgeLen), markWhiteMat);
+          edge.rotation.order = 'YXZ';
           edge.rotation.y = angle;
+          edge.rotation.x = -Math.PI / 2 - slope;
           edge.position.set(ex, markY, ez);
           scene.add(edge);
         }
@@ -320,20 +336,26 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
         for (const side of [1, -1]) {
           const sx = mx + nx * side * (s.width * 0.5 + 0.95);
           const sz = mz + nz * side * (s.width * 0.5 + 0.95);
-          if (!blocksOtherRoad(sx, sz, i, 0.85) && Math.hypot(mx, mz) > 10.5) {
-            const curb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, stepLen + 0.15), curbMat);
+          if (spanCheck(sx, sz, stepLen * 0.48, 0.9, 1.4) && Math.hypot(mx, mz) > 10.5) {
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, stepLen + 0.08), curbMat);
             curb.position.set(mx + nx * side * (s.width * 0.5 + 0.13), my + 0.04, mz + nz * side * (s.width * 0.5 + 0.13));
+            curb.rotation.order = 'YXZ';
             curb.rotation.y = angle;
+            curb.rotation.x = slope;
             scene.add(curb);
 
-            const drain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, stepLen), drainMat);
+            const drain = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, stepLen * 0.94), drainMat);
             drain.position.set(mx + nx * side * (s.width * 0.5 - 0.18), my + 0.01, mz + nz * side * (s.width * 0.5 - 0.18));
+            drain.rotation.order = 'YXZ';
             drain.rotation.y = angle;
+            drain.rotation.x = slope;
             scene.add(drain);
 
-            const sw = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.2, stepLen + 0.12), sidewalkMat);
+            const sw = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.2, stepLen + 0.06), sidewalkMat);
             sw.position.set(sx, my + 0.04, sz);
+            sw.rotation.order = 'YXZ';
             sw.rotation.y = angle;
+            sw.rotation.x = slope;
             sw.receiveShadow = true;
             scene.add(sw);
           }
@@ -348,7 +370,9 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
           if (!blocksOtherRoad(gx, gz, i, 0.5)) {
             const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, stepLen * 0.96), guardMat);
             rail.position.set(gx, my + 0.55, gz);
+            rail.rotation.order = 'YXZ';
             rail.rotation.y = angle;
+            rail.rotation.x = slope;
             const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 6), poleMat);
             post.position.set(gx, my + 0.28, gz);
             scene.add(rail, post);
@@ -629,8 +653,36 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
       wardrobe.position.set(w * 0.3, 1.15, -d * 0.36);
       const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 1.2), matWood);
       table.position.set(w * 0.18, 0.5, 1.5);
-      grp.add(bed, blanket, wardrobe, table);
-    } else if (lm.kind === 'sekolah' || lm.kind === 'restoran' || lm.kind === 'balai' || lm.kind === 'puskesmas') {
+      // Living sofa + coffee table + wall TV
+      const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.75, 0.95), matTeal);
+      sofa.position.set(w * 0.22, 0.5, 3.0);
+      const tvStand = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 0.55), matWood);
+      tvStand.position.set(w * 0.22, 0.4, 0.15);
+      const tv = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.08), matDark);
+      tv.position.set(w * 0.22, 1.1, 0.15);
+      grp.add(bed, blanket, wardrobe, table, sofa, tvStand, tv);
+    } else if (lm.kind === 'sekolah') {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.7 }));
+      board.position.set(0, 2.1, -d / 2 + 0.45);
+      grp.add(board);
+      for (let r = -1; r <= 1; r++) {
+        for (const cx of [-2.8, 2.6]) {
+          const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 0.9), matWood);
+          tbl.position.set(cx, 0.48, r * 2.1);
+          const chair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 0.6), matTeal);
+          chair.position.set(cx, 0.36, r * 2.1 + 0.8);
+          grp.add(tbl, chair);
+        }
+      }
+    } else if (lm.kind === 'puskesmas') {
+      const examBed = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.78, 2.4), matWhite);
+      examBed.position.set(w * 0.24, 0.5, -d * 0.15);
+      const medCab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.0, 0.65), matWhite);
+      medCab.position.set(w * 0.24, 1.1, -d * 0.42);
+      const waitBench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.52, 0.7), matTeal);
+      waitBench.position.set(-w * 0.22, 0.36, 1.8);
+      grp.add(examBed, medCab, waitBench);
+    } else if (lm.kind === 'restoran' || lm.kind === 'balai' || lm.kind === 'kantor') {
       for (let r = -1; r <= 1; r++) {
         for (const cx of [-2.8, 2.6]) {
           const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 0.9), matWood);
@@ -638,11 +690,21 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
           grp.add(tbl);
         }
       }
+      if (lm.kind === 'kantor') {
+        const mon = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.08), matDark);
+        mon.position.set(-w * 0.22 + 0.7, 1.32, -d * 0.22);
+        grp.add(mon);
+      }
     } else if (lm.kind === 'bengkel') {
       const lift = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 4.2), matRed);
       lift.position.set(w * 0.16, 0.24, -0.5);
       const toolBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.6), matRed);
       toolBox.position.set(-w * 0.32, 0.68, -d * 0.25);
+      for (let t = 0; t < 3; t++) {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.28, 12), matDark);
+        tire.position.set(w * 0.35, 0.36 + t * 0.29, 2.2);
+        grp.add(tire);
+      }
       grp.add(lift, toolBox);
     }
 
@@ -651,8 +713,8 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
     bulb.position.set(0, h - 0.18, 0);
     grp.add(bulb);
     const interiorLights: any[] = [];
-    if (['rumah_raka', 'kopdes_desa', 'sppg_desa', 'minimarket_kota'].includes(lm.id)) {
-      const il = new THREE.PointLight(0xfff1cc, 0.75, 18, 1.5);
+    if (['rumah_raka', 'kopdes_desa', 'sppg_desa', 'minimarket_kota', 'restoran_kota', 'bengkel_kota'].includes(lm.id)) {
+      const il = new THREE.PointLight(0xfff1cc, 0.85, 20, 1.5);
       il.position.set(lm.x, by + h - 0.6, lm.z);
       scene.add(il);
       interiorLights.push(il);
@@ -890,6 +952,113 @@ export function buildPulauArunika(scene: any, tex: TextureBundle, graphics: 'low
     }
 
     scene.add(g);
+  }
+
+  // ----------------------------------------------------------------
+  // 5b. INDONESIAN STREET PROPS, GAPURA ARCHES, WARUNG TENDA & POS KAMLING
+  // ----------------------------------------------------------------
+  const addGapura = (x: number, z: number, ry: number, title: string, sub: string) => {
+    const gy = getGroundHeight(x, z);
+    const gg = new THREE.Group();
+    gg.position.set(x, gy, z);
+    gg.rotation.y = ry;
+    for (const px of [-5.2, 5.2]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.05, 5.4, 1.05), matBrick);
+      pillar.position.set(px, 2.7, 0);
+      pillar.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.0, 4), matRoofTile);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(px, 5.85, 0);
+      gg.add(pillar, cap);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.9, 0.75), matRed);
+    beam.position.set(0, 5.1, 0);
+    gg.add(beam);
+    addBoxSign(gg, title, sub, '#991b1b', '#ffffff', '#facc15', 7.4, 1.15, 0, 5.1, 0.42);
+    addBoxSign(gg, title, sub, '#991b1b', '#ffffff', '#facc15', 7.4, 1.15, 0, 5.1, -0.42, Math.PI);
+    scene.add(gg);
+  };
+  addGapura(-65, -48, Math.atan2(-62, -32), 'DESA SUKAMAJU', 'Gotong Royong · Kopdes Merah Putih');
+  addGapura(84, 24, Math.atan2(40, 48), 'KOTA BAHARI', 'Pantai · Pelabuhan · Kuliner Laut');
+
+  const safePropPos = (x: number, z: number): boolean => {
+    if (getGroundHeight(x, z) < WATER_LEVEL + 0.35) return false;
+    if (isOnRoad(x, z, 2.3)) return false;
+    for (const lm of LANDMARKS) {
+      if (Math.hypot(x - lm.x, z - lm.z) < 7.5) return false;
+    }
+    return true;
+  };
+
+  const tarpBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.78 });
+  const tarpOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.78 });
+  const addWarungCart = (x: number, z: number, ry: number, title: string, orange: boolean) => {
+    if (!safePropPos(x, z)) return;
+    const gy = getGroundHeight(x, z);
+    const wg = new THREE.Group();
+    wg.position.set(x, gy, z);
+    wg.rotation.y = ry;
+    const cart = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.15, 1.0), matWood);
+    cart.position.set(0, 0.72, 0);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 2.6), orange ? tarpOrange : tarpBlue);
+    canopy.position.set(0, 2.35, 0.2);
+    for (const px of [-1.45, 1.45]) for (const pz of [-0.9, 1.2]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.35, 6), matDark);
+      pole.position.set(px, 1.18, pz);
+      wg.add(pole);
+    }
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.42, 0.45), matWood);
+    bench.position.set(0, 0.21, 1.05);
+    addBoxSign(wg, title, 'Pecel · Bakso · Es Teh', orange ? '#c2410c' : '#0369a1', '#ffffff', '#facc15', 1.9, 0.52, 0, 1.55, 0.54);
+    wg.add(cart, canopy, bench);
+    scene.add(wg);
+  };
+  addWarungCart(-10.5, -20.5, 0.2, 'BAKSO ARUNIKA', true);
+  addWarungCart(12, -14, -0.35, 'PECEL LELE MAS TONO', false);
+  addWarungCart(-76, -80, 0.1, 'ANGKRINGAN DESA', true);
+  addWarungCart(92, 54, -0.5, 'ES KELAPA BAHARI', false);
+
+  const addPosKamling = (x: number, z: number, ry: number) => {
+    if (!safePropPos(x, z)) return;
+    const gy = getGroundHeight(x, z);
+    const pg = new THREE.Group();
+    pg.position.set(x, gy, z);
+    pg.rotation.y = ry;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 2.8), matWood);
+    deck.position.y = 0.18;
+    for (const px of [-1.2, 1.2]) for (const pz of [-1.2, 1.2]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.5, 6), matWood);
+      post.position.set(px, 1.4, pz);
+      pg.add(post);
+    }
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.15, 4), matRoofTile);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 3.15;
+    // Flagpole with Merah Putih
+    const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 4.4, 6), poleMat);
+    fp.position.set(1.55, 2.2, 1.2);
+    const fRed = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.03), matRed);
+    fRed.position.set(2.02, 4.18, 1.2);
+    const fWhite = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.03), matWhite);
+    fWhite.position.set(2.02, 3.86, 1.2);
+    pg.add(deck, roof, fp, fRed, fWhite);
+    scene.add(pg);
+  };
+  addPosKamling(-14, -27, 0);
+  addPosKamling(-68, -74, 0.4);
+
+  // Roadside planters & benches along Kota Arunika sidewalks
+  for (const [bx, bz, ry] of [[-7, -14, 0], [8, -10, Math.PI], [-8, 14, 0], [10, 12, Math.PI], [-26, -7, 0]]) {
+    if (!safePropPos(bx, bz)) continue;
+    const gy = getGroundHeight(bx, bz);
+    const pot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.95), matConcrete);
+    pot.position.set(bx, gy + 0.24, bz);
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x2f6828, roughness: 0.9 }));
+    bush.position.set(bx, gy + 0.72, bz);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.44, 0.56), matWood);
+    bench.position.set(bx + Math.cos(ry) * 1.5, gy + 0.22, bz + Math.sin(ry) * 1.5);
+    bench.rotation.y = ry;
+    scene.add(pot, bush, bench);
   }
 
   // ----------------------------------------------------------------

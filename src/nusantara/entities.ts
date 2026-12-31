@@ -191,24 +191,35 @@ export function createCharacter(shadowDisc: any, outfitId: OutfitId = 'kasual', 
     const shBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), shirtMat);
     sh.add(shBall);
 
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.054, 0.27, 10), shirtMat);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.27, 10), shirtMat);
     upper.position.y = -0.135;
     upper.castShadow = isPlayer;
     sh.add(upper);
 
+    // Sleeve cuff ring for tailored shirt-to-forearm transition
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.036, 10), accentMat);
+    cuff.position.y = -0.255;
+    sh.add(cuff);
+
     const elbowPiv = new THREE.Group();
     elbowPiv.position.set(0, -0.27, 0);
-    const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skinMat);
+    const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), skinMat);
     elbowPiv.add(elbowBall);
 
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.24, 10), skinMat);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.037, 0.24, 10), skinMat);
     forearm.position.y = -0.12;
     forearm.castShadow = isPlayer;
     elbowPiv.add(forearm);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
-    hand.scale.set(0.82, 1.15, 0.96);
-    hand.position.y = -0.26;
+    if (x < 0) {
+      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.025, 10), beltMat);
+      watch.position.y = -0.21;
+      elbowPiv.add(watch);
+    }
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), skinMat);
+    hand.scale.set(0.8, 1.15, 0.94);
+    hand.position.y = -0.255;
     elbowPiv.add(hand);
 
     sh.add(elbowPiv);
@@ -459,7 +470,7 @@ export interface VehicleRig {
   setLights: (on: boolean) => void;
 }
 
-export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffic = false, plateTex?: any): VehicleRig {
+export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffic = false, plateTex?: any, speedoTex?: any): VehicleRig {
   const THREE = getTHREE();
   const spec = VEHICLES[type];
   const group = new THREE.Group();
@@ -487,6 +498,8 @@ export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffi
   const seatMat = new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.8, metalness: 0.04 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.92, metalness: 0.05 });
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xd4dbe4, roughness: 0.2, metalness: 0.88 });
+  const caliperMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.45 });
+  const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.05, metalness: 0.95 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x2f536e,
     roughness: 0.06,
@@ -523,6 +536,16 @@ export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffi
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.018, 12), rimMat);
     rim.rotation.z = Math.PI / 2;
     spin.add(rim);
+
+    // Brake disc & stationary red caliper
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.46, r * 0.46, w * 0.4, 14), rimMat);
+    disc.rotation.z = Math.PI / 2;
+    spin.add(disc);
+    if (!isTraffic) {
+      const cal = new THREE.Mesh(new THREE.BoxGeometry(w * 0.52, r * 0.22, r * 0.22), caliperMat);
+      cal.position.set(x >= 0 ? w * 0.14 : -w * 0.14, r * 0.28, -r * 0.22);
+      steer.add(cal);
+    }
 
     // 5-spoke detail on wheels
     for (let s = 0; s < 5; s++) {
@@ -597,17 +620,39 @@ export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffi
       grip.rotation.z = Math.PI / 2;
       grip.position.x = sx;
       handlebarPivot.add(grip);
-      // Mirror stalks
+      // Brake levers
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, 0.025), rimMat);
+      lever.position.set(sx * 0.82, -0.015, 0.055);
+      handlebarPivot.add(lever);
+      // Mirror stalks + reflective lens
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), rimMat);
       stalk.position.set(sx * 0.72, 0.1, 0.02);
       stalk.rotation.z = sx > 0 ? -0.35 : 0.35;
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.02), darkTrim);
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.058, 0.022), darkTrim);
       mir.position.set(sx * 0.85, 0.18, 0.02);
-      handlebarPivot.add(stalk, mir);
+      const mirGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.044), mirrorGlassMat);
+      mirGlass.rotation.y = Math.PI;
+      mirGlass.position.set(sx * 0.85, 0.18, 0.007);
+      handlebarPivot.add(stalk, mir, mirGlass);
     }
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.12), darkTrim);
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.12), darkTrim);
     dash.position.set(0, 0.02, 0.08);
     handlebarPivot.add(dash);
+    if (speedoTex) {
+      const dialMat = new THREE.MeshStandardMaterial({
+        map: speedoTex,
+        emissiveMap: speedoTex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.72,
+        roughness: 0.2,
+      });
+      const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.11), dialMat);
+      dial.position.set(0, 0.082, 0.045);
+      dial.rotation.order = 'YXZ';
+      dial.rotation.y = Math.PI;
+      dial.rotation.x = -Math.PI * 0.28;
+      handlebarPivot.add(dial);
+    }
 
     for (const sx of [-0.09, 0.09]) {
       const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.68, 8), rimMat);
@@ -622,6 +667,20 @@ export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffi
       handlebarPivot.add(scr);
     }
     bodyGroup.add(handlebarPivot);
+
+    // Rear swingarm, shock spring & rider footrest pegs
+    const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.48), darkTrim);
+    swingarm.position.set(0, wr + 0.02, rz * 0.62);
+    const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 8), caliperMat);
+    shock.position.set(-0.14, wr + 0.2, rz * 0.72);
+    shock.rotation.x = 0.32;
+    bodyGroup.add(swingarm, shock);
+    for (const sx of [-0.25, 0.25]) {
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 6), darkTrim);
+      peg.rotation.z = Math.PI / 2;
+      peg.position.set(sx, 0.34, -0.05);
+      bodyGroup.add(peg);
+    }
 
     // Ojol delivery rear box & stripe on matic
     if (type === 'matic') {
@@ -828,7 +887,13 @@ export function createVehicleMesh(type: VehicleTypeId, shadowDisc: any, isTraffi
       tl.position.set(sx, wr + 0.52, -spec.length * 0.485);
       const mir = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.08), darkTrim);
       mir.position.set(sx > 0 ? spec.width * 0.53 : -spec.width * 0.53, wr + 0.94, spec.length * 0.22);
-      bodyGroup.add(hl, tl, mir);
+      const mirGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.09), mirrorGlassMat);
+      mirGlass.rotation.y = Math.PI;
+      mirGlass.position.set(mir.position.x, wr + 0.94, spec.length * 0.22 - 0.042);
+      // Side door handle accent
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.16), darkTrim);
+      handle.position.set(sx > 0 ? spec.width * 0.505 : -spec.width * 0.505, wr + 0.58, 0.1);
+      bodyGroup.add(hl, tl, mir, mirGlass, handle);
     }
   }
 
